@@ -371,7 +371,7 @@ describe('volver atrás', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
 
     await user.click(screen.getByText('KOPI'))
-    await user.click(screen.getByRole('button', { name: 'Editar datos' }))
+    await user.click(screen.getByRole('button', { name: 'Editar datos del café' }))
 
     // El formulario sigue abierto, no se cerró solo.
     await act(async () => {})
@@ -407,6 +407,162 @@ describe('volver atrás', () => {
 
     await user.click(screen.getByRole('button', { name: 'Cerrar' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+
+/**
+ * El ratio es la variable que más se percibe en la taza, y no es parte de la
+ * técnica: la receta lo propone, el café lo recuerda, y la preparación puede
+ * apartarse de ambos.
+ */
+describe('ratio', () => {
+  const abrirPreparar = async (user: ReturnType<typeof userEvent.setup>, receta: string) => {
+    await user.click(screen.getByRole('button', { name: /V60/ }))
+    const card = screen.getByText(receta).closest('.card') as HTMLElement
+    await user.click(within(card).getByRole('button', { name: `Preparar ${receta}` }))
+  }
+
+  const crearCafe = async (user: ReturnType<typeof userEvent.setup>, marca: string) => {
+    await user.click(screen.getByRole('button', { name: '+ Café' }))
+    await user.type(screen.getByLabelText('Marca'), marca)
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+  }
+
+  it('arranca en el de la receta y se puede cambiar sin tocarla', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await abrirPreparar(user, 'Hoffmann')
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('1:15')).toBeTruthy()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Más ratio' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Más ratio' }))
+    expect(within(dialog).getByText('1:16')).toBeTruthy()
+    expect(within(dialog).getByText(/La receta propone 1:15/)).toBeTruthy()
+
+    // La receta queda intacta: al volver a abrirla sigue en 1:15.
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }))
+    await abrirPreparar(user, 'Hoffmann')
+    expect(within(screen.getByRole('dialog')).getByText('1:15')).toBeTruthy()
+  })
+
+  it('cambiar el ratio recalcula la dosis, no solo el cartel', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await abrirPreparar(user, 'Hoffmann')
+    const dialog = screen.getByRole('dialog')
+
+    await user.click(within(dialog).getByRole('tab', { name: 'Agua total' }))
+    const input = within(dialog).getByLabelText('Cantidad')
+    await user.clear(input)
+    await user.type(input, '300')
+    expect(within(dialog).getByText('20')).toBeTruthy() // 300 / 15
+
+    await user.click(within(dialog).getByRole('button', { name: 'Más ratio' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Más ratio' }))
+    expect(within(dialog).getByText('18.8')).toBeTruthy() // 300 / 16
+  })
+
+  it('el café recuerda su ratio y se carga al elegirlo', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await crearCafe(user, 'Etíope')
+
+    // Se fija a mano en la pestaña de filtrado de la ficha.
+    await user.click(screen.getByText('Etíope'))
+    await user.click(screen.getByRole('tab', { name: /Filtrado/ }))
+    await user.click(screen.getByRole('button', { name: 'Empezar en 1:15' }))
+    await user.click(screen.getByRole('button', { name: 'Más ratio' }))
+    await user.click(screen.getByRole('button', { name: 'Más ratio' }))
+    expect(screen.getByText('1:16')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+
+    // Al elegirlo para preparar, manda el del café por sobre el de la receta.
+    await abrirPreparar(user, 'Hoffmann')
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('1:15')).toBeTruthy()
+    await user.selectOptions(within(dialog).getByLabelText(/Café \(opcional\)/), [
+      within(dialog).getByRole('option', { name: /Etíope/ }),
+    ])
+    expect(within(dialog).getByText('1:16')).toBeTruthy()
+  })
+
+  it('no se guarda solo: una preparación a otro ratio no pisa el preferido', async () => {
+    // Es el punto del diseño: durante una escalera se preparan tazas que
+    // todavía no se juzgaron, y la última no es la preferida.
+    const user = userEvent.setup()
+    renderApp()
+    await crearCafe(user, 'Etíope')
+
+    await user.click(screen.getByText('Etíope'))
+    await user.click(screen.getByRole('tab', { name: /Filtrado/ }))
+    await user.click(screen.getByRole('button', { name: 'Empezar en 1:15' }))
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+
+    await abrirPreparar(user, 'Hoffmann')
+    const dialog = screen.getByRole('dialog')
+    await user.selectOptions(within(dialog).getByLabelText(/Café \(opcional\)/), [
+      within(dialog).getByRole('option', { name: /Etíope/ }),
+    ])
+    await user.click(within(dialog).getByRole('button', { name: 'Más ratio' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Más ratio' }))
+    await user.click(within(dialog).getByRole('button', { name: '▶ Iniciar' }))
+    await user.click(screen.getByRole('button', { name: /Cancelar/ }))
+
+    await user.click(screen.getByRole('button', { name: /Espresso/ }))
+    await user.click(screen.getByText('Etíope'))
+    await user.click(screen.getByRole('tab', { name: /Filtrado/ }))
+    expect(screen.getByText('1:15')).toBeTruthy()
+    expect(screen.queryByText('1:16')).toBeNull()
+  })
+})
+
+describe('registro de preparaciones', () => {
+  it('guarda ratio, puntaje y nota, y permite adoptar el ratio', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'requestAnimationFrame', 'Date'] })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    try {
+      renderApp()
+      await user.click(screen.getByRole('button', { name: '+ Café' }))
+      await user.type(screen.getByLabelText('Marca'), 'Etíope')
+      await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+      await user.click(screen.getByRole('button', { name: /V60/ }))
+      const card = screen.getByText('Hoffmann').closest('.card') as HTMLElement
+      await user.click(within(card).getByRole('button', { name: 'Preparar Hoffmann' }))
+
+      const dialog = screen.getByRole('dialog')
+      await user.selectOptions(within(dialog).getByLabelText(/Café \(opcional\)/), [
+        within(dialog).getByRole('option', { name: /Etíope/ }),
+      ])
+      await user.click(within(dialog).getByRole('button', { name: 'Más ratio' }))
+      await user.click(within(dialog).getByRole('button', { name: 'Más ratio' }))
+      await user.click(within(dialog).getByRole('button', { name: '▶ Iniciar' }))
+
+      await act(async () => {
+        vi.advanceTimersByTime(160_000) // hasta el final de Hoffmann (2:30)
+      })
+
+      expect(screen.getByText('Lectura del drenado')).toBeTruthy()
+      await user.click(screen.getByRole('button', { name: '4 de 5' }))
+      await user.type(screen.getByLabelText('Nota de la preparación'), 'dulce y redondo')
+      await user.click(screen.getByRole('button', { name: /Usar 1:16 como ratio de Etíope/ }))
+      await user.click(screen.getByRole('button', { name: 'Guardar y terminar' }))
+
+      // Queda en la ficha del café, bajo filtrado.
+      await user.click(screen.getByRole('button', { name: /Espresso/ }))
+      await user.click(screen.getByText('Etíope'))
+      await user.click(screen.getByRole('tab', { name: /Filtrado/ }))
+      expect(screen.getByText('Preparaciones (1)')).toBeTruthy()
+      expect(screen.getByText('dulce y redondo')).toBeTruthy()
+      expect(screen.getByText('4')).toBeTruthy()
+      // Y el ratio quedó adoptado porque se pidió explícitamente.
+      expect(screen.getAllByText('1:16').length).toBeGreaterThan(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

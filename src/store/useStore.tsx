@@ -4,6 +4,7 @@ import {
   GRIND_MIN,
   newId,
   type BrewMethod,
+  type Brew,
   type Coffee,
   type GrindEntry,
   type Recipe,
@@ -21,6 +22,10 @@ type Actions = {
   setGrind: (coffeeId: string, method: BrewMethod, value: number, note?: string) => void
   updateGrindEntry: (coffeeId: string, method: BrewMethod, entryId: string, patch: Partial<GrindEntry>) => void
   deleteGrindEntry: (coffeeId: string, method: BrewMethod, entryId: string) => void
+  setFilterRatio: (coffeeId: string, ratio: number | undefined) => void
+  addBrew: (brew: Omit<Brew, 'id'>) => string
+  updateBrew: (id: string, patch: Partial<Brew>) => void
+  deleteBrew: (id: string) => void
   saveRecipe: (recipe: Recipe) => void
   deleteRecipe: (id: string) => void
   updateSettings: (patch: Partial<Settings>) => void
@@ -114,6 +119,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       deleteGrindEntry: (coffeeId, method, entryId) =>
         mapTrack(coffeeId, method, (h) => h.filter((e) => e.id !== entryId)),
+
+      setFilterRatio: (coffeeId, ratio) => mapCoffee(coffeeId, (c) => ({ ...c, filterRatio: ratio })),
+
+      addBrew(brew) {
+        const id = newId()
+        setStore((s) => ({ ...s, brews: [{ ...brew, id }, ...s.brews] }))
+        return id
+      },
+
+      updateBrew: (id, patch) =>
+        setStore((s) => ({ ...s, brews: s.brews.map((b) => (b.id === id ? { ...b, ...patch } : b)) })),
+
+      deleteBrew: (id) => setStore((s) => ({ ...s, brews: s.brews.filter((b) => b.id !== id) })),
 
       saveRecipe: (recipe) =>
         setStore((s) => {

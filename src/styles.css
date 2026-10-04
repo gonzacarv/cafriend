@@ -253,6 +253,7 @@ h3 {
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   padding: 16px;
+  min-width: 0;
 }
 
 .card + .card {
@@ -263,11 +264,21 @@ h3 {
   background: var(--surface-2);
 }
 
+/* minmax(0, 1fr) es imprescindible: los items de un grid tienen min-width
+   auto y se niegan a achicarse por debajo de su contenido, así que sin esto
+   una tarjeta con texto largo se sale de la pantalla. */
+.card-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
 .coffee {
   display: flex;
   align-items: center;
   gap: 14px;
   width: 100%;
+  min-width: 0;
   text-align: left;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -301,13 +312,14 @@ h3 {
   min-width: 0;
 }
 
+/* El nombre puede ocupar dos renglones. Antes se recortaba con puntos
+   suspensivos, pero perder el nombre del café es peor que una línea más:
+   lo que nunca se corta es el número del molinillo. */
 .coffee__name {
   display: block;
   font-weight: 700;
   font-size: 17px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .coffee__meta {
@@ -323,6 +335,8 @@ h3 {
   display: flex;
   flex-direction: column;
   align-items: center;
+  /* Nunca se encoge ni se recorta: es el dato que se lee de un vistazo. */
+  flex: 0 0 auto;
   min-width: 78px;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
@@ -695,11 +709,17 @@ h3 {
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
+  min-width: 0;
+}
+
+.recipe__head > div:first-child {
+  min-width: 0;
 }
 
 .recipe__name {
   font-size: 18px;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .recipe__profile {
@@ -1062,4 +1082,68 @@ h3 {
 
 .fab-row {
   margin-top: 18px;
+}
+
+/* ── Ratio ──────────────────────────────────────────────────────────────── */
+.ratio-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.ratio-row__value {
+  min-width: 124px;
+  text-align: center;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* ── Puntaje del brew ───────────────────────────────────────────────────── */
+.score-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.score-row__item {
+  min-height: 48px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  border-radius: var(--r-md);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.score-row__item[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #23180f;
+}
+
+.brew-score {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 14px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--accent);
 }

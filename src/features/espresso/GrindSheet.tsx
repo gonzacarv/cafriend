@@ -2,17 +2,21 @@ import { useState } from 'react'
 import { Sheet } from '../../ui/Sheet'
 import { GrindStepper } from '../../ui/GrindStepper'
 import { flagEmoji } from '../../lib/flags'
-import type { Coffee } from '../../store/schema'
+import type { BrewMethod, Coffee } from '../../store/schema'
+
+const METHOD_LABEL: Record<BrewMethod, string> = { espresso: 'espresso', v60: 'filtrado' }
 
 /** Registra un cambio de setting: valor nuevo + nota opcional. */
 export function GrindSheet({
   coffee,
+  method,
   current,
   haptics,
   onSave,
   onClose,
 }: {
   coffee: Coffee
+  method: BrewMethod
   current: number | null
   haptics: boolean
   onSave: (value: number, note: string) => void
@@ -28,8 +32,8 @@ export function GrindSheet({
       title={`${flagEmoji(coffee.countryCode)} ${coffee.brand}`}
       subtitle={
         current === null
-          ? 'Primer setting de este café'
-          : `Setting actual: ${current}${delta ? ` → cambio de ${delta > 0 ? '+' : ''}${delta}` : ''}`
+          ? `Primer setting de ${METHOD_LABEL[method]} de este café`
+          : `${METHOD_LABEL[method]}: ${current}${delta ? ` → cambio de ${delta > 0 ? '+' : ''}${delta}` : ''}`
       }
       onClose={onClose}
     >

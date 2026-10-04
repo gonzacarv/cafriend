@@ -6,12 +6,12 @@ import { vibrate } from '../../lib/haptics'
 import { CoffeeForm, type CoffeeDraft } from './CoffeeForm'
 import { GrindSheet } from './GrindSheet'
 import { CoffeeDetail } from './CoffeeDetail'
-import type { Coffee } from '../../store/schema'
+import type { BrewMethod, Coffee } from '../../store/schema'
 
 type Modal =
   | { kind: 'new' }
   | { kind: 'edit'; id: string }
-  | { kind: 'grind'; id: string }
+  | { kind: 'grind'; id: string; method: BrewMethod }
   | { kind: 'detail'; id: string }
   | null
 
@@ -19,7 +19,12 @@ export function EspressoView() {
   const { store, actions } = useStore()
   const [tab, setTab] = useState<'active' | 'finished'>('active')
   const [modal, setModal] = useState<Modal>(null)
-  const [undo, setUndo] = useState<{ coffeeId: string; entryId: string; label: string } | null>(null)
+  const [undo, setUndo] = useState<{
+    coffeeId: string
+    method: BrewMethod
+    entryId: string
+    label: string
+  } | null>(null)
 
   const { active, finished } = useMemo(() => {
     const byRecent = (a: Coffee, b: Coffee) => b.updatedAt.localeCompare(a.updatedAt)
@@ -32,19 +37,19 @@ export function EspressoView() {
   const find = (id: string) => store.coffees.find((c) => c.id === id)
   const list = tab === 'active' ? active : finished
 
-  const saveGrind = (coffee: Coffee, value: number, note: string) => {
-    actions.setGrind(coffee.id, 'espresso', value, note)
+  const saveGrind = (coffee: Coffee, method: BrewMethod, value: number, note: string) => {
+    actions.setGrind(coffee.id, method, value, note)
     if (store.settings.haptics) vibrate('tap')
     // El id de la entrada nueva se resuelve al deshacer: siempre es la primera.
-    setUndo({ coffeeId: coffee.id, entryId: '', label: `${coffee.brand}: ${value}` })
+    setUndo({ coffeeId: coffee.id, method, entryId: '', label: `${coffee.brand}: ${value}` })
     window.setTimeout(() => setUndo(null), 5000)
   }
 
   const doUndo = () => {
     if (!undo) return
     const coffee = find(undo.coffeeId)
-    const latest = coffee?.grind.espresso?.history[0]
-    if (latest) actions.deleteGrindEntry(undo.coffeeId, 'espresso', latest.id)
+    const latest = coffee?.grind[undo.method]?.history[0]
+    if (latest) actions.deleteGrindEntry(undo.coffeeId, undo.method, latest.id)
     setUndo(null)
   }
 
@@ -94,13 +99,13 @@ export function EspressoView() {
           )}
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: 12 }}>
+        <div className="card-list">
           {list.map((coffee) => (
             <CoffeeCard
               key={coffee.id}
               coffee={coffee}
               onOpen={() => setModal({ kind: 'detail', id: coffee.id })}
-              onAdjust={() => setModal({ kind: 'grind', id: coffee.id })}
+              onAdjust={() => setModal({ kind: 'grind', id: coffee.id, method: 'espresso' })}
             />
           ))}
         </div>
@@ -124,10 +129,11 @@ export function EspressoView() {
       {modal?.kind === 'grind' && find(modal.id) && (
         <GrindSheet
           coffee={find(modal.id)!}
-          current={find(modal.id)!.grind.espresso?.current ?? null}
+          method={modal.method}
+          current={find(modal.id)!.grind[modal.method]?.current ?? null}
           haptics={store.settings.haptics}
           onClose={() => setModal(null)}
-          onSave={(value, note) => saveGrind(find(modal.id)!, value, note)}
+          onSave={(value, note) => saveGrind(find(modal.id)!, modal.method, value, note)}
         />
       )}
 
@@ -136,7 +142,7 @@ export function EspressoView() {
           coffee={find(modal.id)!}
           onClose={() => setModal(null)}
           onEdit={() => setModal({ kind: 'edit', id: modal.id })}
-          onAdjust={() => setModal({ kind: 'grind', id: modal.id })}
+          onAdjust={(method) => setModal({ kind: 'grind', id: modal.id, method })}
         />
       )}
 

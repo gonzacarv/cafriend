@@ -15,8 +15,11 @@ Dos tareas concretas del café de especialidad:
 
 - 🎛️ **Espresso** — registro del punto de molienda de cada café en uso, con
   historial fechado de cada ajuste.
-- 🌀 **V60** — recetas que escalan a cualquier dosis, y un asistente que guía
-  tiempos y pesos durante la preparación.
+- 🌀 **V60** — recetas que escalan a cualquier dosis, un asistente que guía
+  tiempos y pesos durante la preparación, y registro de lo preparado.
+
+Cada café guarda sus parámetros de espresso y de filtrado por separado: son dos
+usos distintos del mismo grano y no comparten ni la molienda ni el ratio.
 
 No requiere cuenta ni servidor. Los datos quedan en el almacenamiento local del
 navegador o de la app.
@@ -37,6 +40,9 @@ pantalla principal muestra el valor actual del molinillo en tamaño grande.
 El historial indica la dirección de cada cambio: **↓ más fino**, **↑ más
 grueso**. También se muestran los días transcurridos desde el tueste.
 
+La ficha del café tiene dos pestañas, **Espresso** y **Filtrado**, cada una con
+su propio valor de molienda e historial.
+
 ---
 
 ## 🌀 V60 — recetas escalables
@@ -55,6 +61,24 @@ calcula:
 > 2 ml por gramo de café: 240 ml de agua sobre 16 g dejan unos 208 ml en la
 > taza. La aplicación distingue ambos valores y durante la preparación muestra
 > siempre el de la balanza.
+
+### Ratio
+
+El ratio es la variable que más se percibe en la taza, y no forma parte de la
+técnica: la misma receta a 1:15 y a 1:17 sigue siendo la misma receta. Por eso
+se maneja en tres niveles:
+
+| Nivel | Qué es | Cómo se fija |
+| --- | --- | --- |
+| Receta | Valor sugerido por la técnica | En la receta |
+| Café | Ratio preferido de ese café | A mano, en su pestaña Filtrado |
+| Preparación | El de esta taza | Se ajusta antes de iniciar |
+
+Al elegir un café en la pantalla de preparación se carga su ratio preferido; si
+no tiene, se usa el de la receta. El preferido **nunca se actualiza solo**: una
+escalera de pruebas prepara tazas que todavía no se evaluaron, y guardar la
+última dejaría como preferida la que simplemente vino al final. Se adopta con un
+botón explícito desde el resumen.
 
 Incluye tres recetas y permite crear otras:
 
@@ -91,6 +115,18 @@ mantiene exacto aunque el sistema suspenda la aplicación en segundo plano.
 
 ---
 
+## 📓 Registro de preparaciones
+
+Al terminar una preparación se puede dejar un puntaje de 1 a 5 y una nota. El
+registro guarda además la receta, la dosis, el agua, el ratio y la molienda de
+filtro utilizada, y queda listado en la pestaña Filtrado del café.
+
+Sirve para que una comparación deliberada —tres moliendas a ratio fijo, después
+tres ratios a la molienda elegida— se acumule en datos en lugar de depender de
+la memoria.
+
+---
+
 ## 🔍 Diagnóstico de molienda por drenado
 
 Cada receta define el momento en que el filtro debería quedar seco. La
@@ -119,8 +155,8 @@ pulso aporta una señal complementaria.
 ## 💾 Gestión de datos
 
 Ajustes → **Descargar backup** genera un archivo `.json` con los cafés, su
-historial y las recetas. Sirve para migrar a otro dispositivo o restaurar
-después de una reinstalación.
+historial de molienda, las recetas y las preparaciones registradas. Sirve para
+migrar a otro dispositivo o restaurar después de una reinstalación.
 
 Al importar se puede **fusionar** —prevalece la versión más reciente de cada
 registro— o **reemplazar** el contenido actual.
@@ -129,8 +165,8 @@ registro— o **reemplazar** el contenido actual.
 
 ## 📱 Instalación
 
-**APK de Android.** Descargar `cafriend.apk`, abrirlo en el dispositivo y
-autorizar la instalación desde origen desconocido. La aplicación queda instalada
+**APK de Android.** Descargar [`cafriend.apk`](cafriend.apk) de este repositorio,
+abrirlo en el dispositivo y autorizar la instalación desde origen desconocido. La aplicación queda instalada
 con todos sus recursos incluidos y no requiere conexión.
 
 **Desde el navegador.** Abrir la aplicación en Chrome y usar

@@ -4,6 +4,7 @@ import { resolveSteps, totalDurationSec, type ResolvedStep } from '../../lib/sca
 import { closeAudio, playDoneCue, playPourCue, playTick, playWaitCue, unlockAudio } from '../../lib/audio'
 import { stopVibration, vibrate } from '../../lib/haptics'
 import { useWakeLock } from '../../lib/wakelock'
+import { useStore } from '../../store/useStore'
 import { useBackDismiss } from '../../ui/useBackDismiss'
 import type { Recipe, Settings } from '../../store/schema'
 
@@ -11,6 +12,9 @@ export type BrewParams = {
   recipe: Recipe
   dose: number
   totalWater: number
+  /** El ratio realmente usado, que puede diferir del de la receta. */
+  ratio: number
+  coffeeId?: string
   coffeeName?: string
 }
 
@@ -290,10 +294,36 @@ function Ring({ progress }: { progress: number }) {
  * todavía gotea, la molienda está muy fina; si drenó mucho antes, muy gruesa.
  */
 function BrewSummary({ params, onExit }: { params: BrewParams; onExit: () => void }) {
-  const { recipe, dose, totalWater } = params
+  const { recipe, dose, totalWater, ratio } = params
+  const { store, actions } = useStore()
   const duration = totalDurationSec(recipe)
   const drawdown = recipe.steps.find((s) => s.kind === 'drawdown')
   const pulsed = recipe.steps.some((s) => (s.kind === 'bloom' || s.kind === 'pour') && s.style === 'pulse')
+
+  const coffee = store.coffees.find((c) => c.id === params.coffeeId)
+  const [score, setScore] = useState(0)
+  const [note, setNote] = useState('')
+  const [saved, setSaved] = useState(false)
+
+  const adopted = coffee?.filterRatio === ratio
+
+  /** Guarda el registro y sale. El puntaje es opcional: salir sin puntuar
+      igual deja constancia de qué se preparó. */
+  const finish = () => {
+    actions.addBrew({
+      at: new Date().toISOString(),
+      coffeeId: params.coffeeId,
+      recipeName: recipe.name,
+      dose,
+      totalWater,
+      ratio,
+      grind: coffee?.grind.v60?.current,
+      score: score || undefined,
+      note: note.trim() || undefined,
+    })
+    setSaved(true)
+    onExit()
+  }
 
   return (
     <div className="brew brew--done">
@@ -308,7 +338,7 @@ function BrewSummary({ params, onExit }: { params: BrewParams; onExit: () => voi
         </div>
         <div className="subtitle" style={{ marginBottom: 18 }}>
           {params.coffeeName ? `${params.coffeeName} · ` : ''}
-          {grams(dose)} g · {totalWater} ml · {mmss(duration)}
+          {grams(dose)} g · {totalWater} ml · 1:{Number(ratio.toFixed(1))} · {mmss(duration)}
         </div>
 
         <div className="card" style={{ width: '100%', maxWidth: 420 }}>
@@ -341,10 +371,54 @@ function BrewSummary({ params, onExit }: { params: BrewParams; onExit: () => voi
             )}
           </div>
         </div>
+
+        <div className="card" style={{ width: '100%', maxWidth: 420, marginTop: 12 }}>
+          <div className="section-label" style={{ margin: '0 0 8px' }}>
+            ¿Cómo salió?
+          </div>
+
+          <div className="score-row" role="group" aria-label="Puntaje">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                className="score-row__item"
+                aria-label={`${n} de 5`}
+                aria-pressed={score === n}
+                onClick={() => setScore(score === n ? 0 : n)}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+
+          <input
+            className="input"
+            style={{ marginTop: 10 }}
+            value={note}
+            placeholder="Ácido y corto, probar más fino"
+            aria-label="Nota de la preparación"
+            onChange={(e) => setNote(e.target.value)}
+          />
+
+          {coffee && (
+            <button
+              type="button"
+              className="btn btn--block"
+              style={{ marginTop: 10 }}
+              disabled={adopted}
+              onClick={() => actions.setFilterRatio(coffee.id, ratio)}
+            >
+              {adopted
+                ? `1:${Number(ratio.toFixed(1))} ya es el ratio de ${coffee.brand}`
+                : `Usar 1:${Number(ratio.toFixed(1))} como ratio de ${coffee.brand}`}
+            </button>
+          )}
+        </div>
       </div>
 
-      <button type="button" className="btn btn--primary btn--block btn--lg" onClick={onExit}>
-        Terminar
+      <button type="button" className="btn btn--primary btn--block btn--lg" disabled={saved} onClick={finish}>
+        Guardar y terminar
       </button>
     </div>
   )

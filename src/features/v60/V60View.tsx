@@ -82,7 +82,7 @@ export function V60View() {
           <div>No tenés recetas. Creá una con “+ Receta”.</div>
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: 12 }}>
+        <div className="card-list">
           {store.recipes.map((recipe) => (
             <RecipeCard
               key={recipe.id}
@@ -98,12 +98,14 @@ export function V60View() {
         <BrewSetup
           recipe={setup}
           onClose={() => setSetup(null)}
-          onStart={(dose, totalWater, coffeeId) => {
+          onStart={(dose, totalWater, ratio, coffeeId) => {
             const coffee = store.coffees.find((c) => c.id === coffeeId)
             setBrew({
               recipe: setup,
               dose,
               totalWater,
+              ratio,
+              coffeeId,
               coffeeName: coffee ? [coffee.brand, coffee.type].filter(Boolean).join(' · ') : undefined,
             })
             setSetup(null)

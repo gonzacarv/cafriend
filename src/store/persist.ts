@@ -16,6 +16,7 @@ export function emptyStore(): Store {
     schemaVersion: SCHEMA_VERSION,
     coffees: [],
     recipes: seedRecipes(),
+    brews: [],
     settings: { ...DEFAULT_SETTINGS },
   }
 }
@@ -38,13 +39,18 @@ export function normalize(raw: unknown): Store {
     recipes: Array.isArray(input.recipes)
       ? input.recipes.filter(isRecipeish).map(fixRecipe)
       : base.recipes,
+    // Los registros de preparación se agregaron después: un store viejo no
+    // los trae y arranca con la lista vacía, sin perder nada de lo demás.
+    brews: Array.isArray(input.brews) ? input.brews.filter(hasId) : [],
     settings: { ...DEFAULT_SETTINGS, ...(input.settings ?? {}) },
   }
 }
 
-function isCoffeeish(c: unknown): boolean {
-  return !!c && typeof c === 'object' && typeof (c as { id?: unknown }).id === 'string'
+function hasId(x: unknown): boolean {
+  return !!x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string'
 }
+
+const isCoffeeish = hasId
 
 function isRecipeish(r: unknown): boolean {
   return (

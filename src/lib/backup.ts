@@ -1,5 +1,5 @@
 import { normalize } from '../store/persist'
-import type { Coffee, Recipe, Store } from '../store/schema'
+import type { Brew, Coffee, Recipe, Store } from '../store/schema'
 
 export function serialize(store: Store): string {
   return JSON.stringify(store, null, 2)
@@ -50,14 +50,17 @@ export function mergeStores(current: Store, incoming: Store): Store {
     ...current,
     coffees: mergeById(current.coffees, incoming.coffees),
     recipes: mergeById(current.recipes, incoming.recipes),
+    // Las preparaciones son inmutables: alcanza con unir por id sin comparar.
+    brews: mergeById(current.brews, incoming.brews),
   }
 }
 
-function mergeById<T extends Coffee | Recipe>(current: T[], incoming: T[]): T[] {
+function mergeById<T extends Coffee | Recipe | Brew>(current: T[], incoming: T[]): T[] {
   const byId = new Map(current.map((item) => [item.id, item]))
   for (const item of incoming) {
     const existing = byId.get(item.id)
-    if (!existing || (item.updatedAt ?? '') > (existing.updatedAt ?? '')) byId.set(item.id, item)
+    const stamp = (x: T) => ('updatedAt' in x ? x.updatedAt : '')
+    if (!existing || stamp(item) > stamp(existing)) byId.set(item.id, item)
   }
   return [...byId.values()]
 }

@@ -31,6 +31,15 @@ export type Coffee = {
   updatedAt: string
   finishedAt?: string
   grind: Partial<Record<BrewMethod, GrindTrack>>
+  /**
+   * Ratio preferido para filtrado (ml de agua por gramo de café).
+   *
+   * Es una decisión deliberada sobre ESTE café, no el último que se usó: una
+   * escalera de ratios prepara tazas que todavía no se juzgaron, y guardar la
+   * última automáticamente dejaría como "preferido" al que simplemente vino
+   * al final. Se fija a mano o desde el resumen de una preparación.
+   */
+  filterRatio?: number
 }
 
 /**
@@ -99,10 +108,38 @@ export type Settings = {
   lastExportAt?: string
 }
 
+/**
+ * Una preparación de filtrado ya hecha.
+ *
+ * Es lo que convierte una escalera de pruebas en conocimiento: sin registrar
+ * qué ratio y qué molienda se usaron y cómo salió, la comparación vive en la
+ * memoria y a los tres cafés se mezcló.
+ */
+export type Brew = {
+  id: string
+  /** ISO datetime del fin de la preparación. */
+  at: string
+  coffeeId?: string
+  /** Nombre de la receta, desnormalizado: la receta se puede borrar después. */
+  recipeName: string
+  dose: number
+  totalWater: number
+  ratio: number
+  /** Molienda de filtro usada, si el café la tenía cargada. */
+  grind?: number
+  /** 1 a 5. Sin puntaje si el usuario no lo cargó. */
+  score?: number
+  note?: string
+}
+
+export const MIN_RATIO = 10
+export const MAX_RATIO = 20
+
 export type Store = {
   schemaVersion: number
   coffees: Coffee[]
   recipes: Recipe[]
+  brews: Brew[]
   settings: Settings
 }
 

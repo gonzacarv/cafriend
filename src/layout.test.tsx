@@ -9,9 +9,18 @@ import { emptyStore } from './store/persist'
 
 /**
  * jsdom no hace layout, así que no puede medir un desborde real. Lo que sí
- * puede verificarse es la causa del bug: el nombre del café era un <span>
- * inline, y `text-overflow: ellipsis` no recorta elementos inline — el texto
- * largo ensanchaba la tarjeta y habilitaba el scroll lateral.
+ * puede verificarse son las reglas que lo causaban.
+ *
+ * Hubo dos bugs encadenados con el mismo síntoma (la tarjeta más ancha que la
+ * pantalla y el número del molinillo cortado):
+ *
+ *   1. El nombre era un <span> inline y `text-overflow: ellipsis` no recorta
+ *      elementos inline.
+ *   2. La lista es un grid, y sus items tienen `min-width: auto`: se niegan a
+ *      achicarse por debajo de su contenido salvo `minmax(0, 1fr)`.
+ *
+ * La solución final no recorta el nombre: lo deja pasar a dos renglones y
+ * protege el número, que es el dato que se lee de un vistazo.
  */
 
 const coffee = (brand: string, type: string): Coffee => {
@@ -47,8 +56,8 @@ beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
 describe('la app nunca desborda a lo ancho', () => {
-  it('el nombre del café es un bloque, así el ellipsis puede recortarlo', () => {
-    seedWith([coffee('Indios verdes', 'Cereja descascarado do Cerrado Mineiro')])
+  it('el nombre largo pasa a otro renglón en vez de estirar la tarjeta', () => {
+    seedWith([coffee('Indios verdes', 'Gourmet pedra azul')])
     render(
       <StoreProvider>
         <App />
@@ -56,14 +65,38 @@ describe('la app nunca desborda a lo ancho', () => {
     )
 
     const name = document.querySelector('.coffee__name') as HTMLElement
-    const info = document.querySelector('.coffee__info') as HTMLElement
     expect(name).toBeTruthy()
-
-    // Son <span>: sin display:block explícito el recorte no funciona.
     expect(getComputedStyle(name).display).toBe('block')
-    expect(getComputedStyle(info).display).toBe('block')
-    expect(getComputedStyle(name).textOverflow).toBe('ellipsis')
-    expect(getComputedStyle(name).overflow).toBe('hidden')
+    // Nada de nowrap: con nowrap el mínimo de la tarjeta es el nombre entero.
+    expect(getComputedStyle(name).whiteSpace).not.toBe('nowrap')
+    expect(getComputedStyle(name).overflowWrap).toBe('anywhere')
+  })
+
+  it('la lista deja que sus tarjetas se achiquen', () => {
+    seedWith([coffee('Indios verdes', 'Gourmet pedra azul')])
+    render(
+      <StoreProvider>
+        <App />
+      </StoreProvider>,
+    )
+
+    // Sin minmax(0, 1fr) el item del grid nunca baja de su min-content.
+    const list = document.querySelector('.card-list') as HTMLElement
+    expect(list).toBeTruthy()
+    expect(getComputedStyle(list).gridTemplateColumns).toBe('minmax(0, 1fr)')
+    expect(getComputedStyle(document.querySelector('.coffee') as HTMLElement).minWidth).toBe('0px')
+  })
+
+  it('el número del molinillo nunca se encoge', () => {
+    seedWith([coffee('Indios verdes', 'Gourmet pedra azul')])
+    render(
+      <StoreProvider>
+        <App />
+      </StoreProvider>,
+    )
+
+    const setting = document.querySelector('.coffee__setting') as HTMLElement
+    expect(getComputedStyle(setting).flexShrink).toBe('0')
   })
 
   it('el contenedor deja encoger al texto y el body no scrollea de costado', () => {
