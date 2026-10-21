@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countryName, flagEmoji, PRODUCERS, searchCountries } from './flags'
+import { alpha3, countryName, flagEmoji, PRODUCERS, searchCountries } from './flags'
 
 describe('flagEmoji', () => {
   it('arma la bandera con regional indicators', () => {
@@ -10,6 +10,39 @@ describe('flagEmoji', () => {
 
   it('cae a la taza cuando el código no sirve', () => {
     for (const bad of ['', 'X', 'ARG', '12', '  ']) expect(flagEmoji(bad)).toBe('☕')
+  })
+})
+
+describe('alpha3', () => {
+  it('devuelve el código de 3 letras', () => {
+    expect(alpha3('BR')).toBe('BRA')
+    expect(alpha3('CO')).toBe('COL')
+    expect(alpha3('AR')).toBe('ARG')
+    expect(alpha3('et')).toBe('ETH')
+  })
+
+  it('los que no siguen el patrón obvio también están bien', () => {
+    expect(alpha3('CH')).toBe('CHE') // Suiza, no Chile
+    expect(alpha3('CL')).toBe('CHL') // Chile
+    expect(alpha3('DE')).toBe('DEU')
+    expect(alpha3('KM')).toBe('COM') // Comoras
+    expect(alpha3('KY')).toBe('CYM') // Islas Caimán
+    expect(alpha3('TL')).toBe('TLS')
+  })
+
+  it('vacío si el código no existe', () => {
+    expect(alpha3('QQ')).toBe('')
+    expect(alpha3('')).toBe('')
+  })
+
+  it('todos los países listados tienen alpha-3 de 3 letras y sin repetir', () => {
+    const codes = new Set<string>()
+    for (const letter of 'abcdefghijklmnopqrstuvwxyz') {
+      for (const c of searchCountries(letter)) codes.add(c.code)
+    }
+    const threes = [...codes].map(alpha3)
+    expect(threes.every((t) => /^[A-Z]{3}$/.test(t))).toBe(true)
+    expect(new Set(threes).size).toBe(codes.size)
   })
 })
 

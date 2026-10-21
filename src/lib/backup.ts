@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core'
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
+import { Share } from '@capacitor/share'
 import { normalize } from '../store/persist'
 import type { Brew, Coffee, Recipe, Store } from '../store/schema'
 
@@ -21,6 +24,42 @@ export function downloadBackup(store: Store): void {
   a.remove()
   // Sin el timeout Chrome a veces cancela la descarga al revocar el blob.
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+export type ExportResult = 'shared' | 'downloaded' | 'cancelled'
+
+/**
+ * Exporta el backup por el camino que corresponda a la plataforma.
+ *
+ * En el APK no sirve `<a download>`: el WebView no tiene gestor de descargas,
+ * así que el archivo se escribe en la caché y se abre el diálogo del sistema
+ * para elegir destino (Archivos, Drive, mandárselo por mensaje). En el
+ * navegador se usa la descarga normal.
+ */
+export async function exportBackup(store: Store): Promise<ExportResult> {
+  if (!Capacitor.isNativePlatform()) {
+    downloadBackup(store)
+    return 'downloaded'
+  }
+
+  const { uri } = await Filesystem.writeFile({
+    path: backupFilename(),
+    data: serialize(store),
+    directory: Directory.Cache,
+    encoding: Encoding.UTF8,
+  })
+
+  try {
+    await Share.share({
+      title: 'Backup de CaFriend',
+      dialogTitle: 'Guardar backup',
+      files: [uri],
+    })
+    return 'shared'
+  } catch {
+    // Cerrar el diálogo del sistema rechaza la promesa: no es un error.
+    return 'cancelled'
+  }
 }
 
 export type ParsedBackup = { store: Store; coffees: number; recipes: number }

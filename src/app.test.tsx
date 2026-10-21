@@ -21,7 +21,7 @@ describe('Espresso', () => {
     await user.click(screen.getByRole('button', { name: '+ Café' }))
     await user.type(screen.getByLabelText('Marca'), 'John&Joe')
     await user.type(screen.getByLabelText('Tipo'), 'Colombia')
-    await user.click(screen.getByRole('button', { name: /Colombia$/ }))
+    await user.click(screen.getByRole('button', { name: /Colombia COL/ }))
     await user.type(screen.getByLabelText(/Setting de molinillo inicial/), '41')
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
 
@@ -579,6 +579,57 @@ describe('Ajustes', () => {
     await user.click(screen.getByRole('button', { name: /Ajustes/ }))
     expect(screen.getByText('1 café')).toBeTruthy()
     expect(screen.getByText(/Nunca exportaste/)).toBeTruthy()
+  })
+
+  it('se puede importar pegando el JSON, no solo desde un archivo', async () => {
+    // Copiar al portapapeles no servía de nada sin esta contraparte.
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(screen.getByRole('button', { name: /Ajustes/ }))
+    await user.click(screen.getByRole('button', { name: /Pegando el JSON/ }))
+
+    const backup = JSON.stringify({
+      schemaVersion: 2,
+      coffees: [
+        {
+          id: 'x1',
+          brand: 'Importado',
+          type: 'Geisha',
+          countryCode: 'PA',
+          roastDate: '2026-10-01',
+          status: 'active',
+          createdAt: '2026-10-01T00:00:00.000Z',
+          updatedAt: '2026-10-01T00:00:00.000Z',
+          grind: {},
+        },
+      ],
+      recipes: [],
+      brews: [],
+      settings: {},
+    })
+
+    await user.click(screen.getByLabelText('JSON del backup'))
+    await user.paste(backup)
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+
+    expect(screen.getByText(/trae 1 cafés/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Fusionar' }))
+
+    await user.click(screen.getByRole('button', { name: /Espresso/ }))
+    expect(screen.getByText('Importado')).toBeTruthy()
+    expect(screen.getByText('PAN')).toBeTruthy()
+  })
+
+  it('avisa si el texto pegado no es un backup', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(screen.getByRole('button', { name: /Ajustes/ }))
+    await user.click(screen.getByRole('button', { name: /Pegando el JSON/ }))
+    await user.click(screen.getByLabelText('JSON del backup'))
+    await user.paste('esto no es json')
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    expect(screen.getByText(/no es un JSON válido/i)).toBeTruthy()
   })
 
   it('el toggle de sonido persiste', async () => {

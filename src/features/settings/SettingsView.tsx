@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useStore } from '../../store/useStore'
-import { downloadBackup, mergeStores, parseBackup, serialize, type ParsedBackup } from '../../lib/backup'
+import { exportBackup, mergeStores, parseBackup, serialize, type ParsedBackup } from '../../lib/backup'
 import { relativeTime } from '../../lib/format'
 import { Sheet } from '../../ui/Sheet'
 import { seedRecipes } from '../../store/seed'
@@ -10,6 +10,7 @@ export function SettingsView() {
   const fileInput = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<ParsedBackup | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [pasting, setPasting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const lastExport = store.settings.lastExportAt
@@ -17,10 +18,31 @@ export function SettingsView() {
     ? Math.floor((Date.now() - new Date(lastExport).getTime()) / 86_400_000)
     : null
 
-  const exportNow = () => {
-    downloadBackup(store)
-    actions.updateSettings({ lastExportAt: new Date().toISOString() })
-    setMessage('Backup descargado.')
+  const exportNow = async () => {
+    setError(null)
+    try {
+      const result = await exportBackup(store)
+      if (result === 'cancelled') return
+      actions.updateSettings({ lastExportAt: new Date().toISOString() })
+      setMessage(
+        result === 'shared'
+          ? 'Backup generado: elegí dónde guardarlo en el diálogo del sistema.'
+          : 'Backup descargado.',
+      )
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo exportar el backup.')
+    }
+  }
+
+  /** Importar pegando el JSON: el mismo camino que el botón de copiar. */
+  const importText = (text: string) => {
+    setError(null)
+    try {
+      setPending(parseBackup(text))
+      setPasting(false)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo leer el texto.')
+    }
   }
 
   const copyToClipboard = async () => {
@@ -78,19 +100,26 @@ export function SettingsView() {
             <div className="subtitle">Último export {relativeTime(lastExport)}</div>
           )}
         </div>
-        <button type="button" className="btn btn--primary btn--block" onClick={exportNow}>
-          ⬇ Descargar backup JSON
+        <button type="button" className="btn btn--primary btn--block" onClick={() => void exportNow()}>
+          ⬇ Exportar backup
         </button>
         <button type="button" className="btn btn--block" style={{ marginTop: 10 }} onClick={copyToClipboard}>
           Copiar JSON al portapapeles
+        </button>
+
+        <div className="section-label" style={{ marginTop: 18 }}>
+          Importar
+        </div>
+        <button type="button" className="btn btn--block" onClick={() => fileInput.current?.click()}>
+          ⬆ Desde un archivo
         </button>
         <button
           type="button"
           className="btn btn--block"
           style={{ marginTop: 10 }}
-          onClick={() => fileInput.current?.click()}
+          onClick={() => setPasting(true)}
         >
-          ⬆ Importar backup
+          📋 Pegando el JSON
         </button>
         <input
           ref={fileInput}
@@ -183,6 +212,8 @@ export function SettingsView() {
         CaFriend · build {typeof __BUILD__ === 'string' ? __BUILD__ : 'dev'}
       </div>
 
+      {pasting && <PasteSheet onClose={() => setPasting(false)} onSubmit={importText} />}
+
       {pending && (
         <ImportSheet
           parsed={pending}
@@ -200,6 +231,63 @@ export function SettingsView() {
         />
       )}
     </>
+  )
+}
+
+/**
+ * Importar pegando el texto. Es la contraparte de "copiar al portapapeles":
+ * sin esto, copiar no servía para nada. Un textarea en vez de leer el
+ * portapapeles directo porque esa lectura requiere permiso y en el WebView
+ * suele estar bloqueada.
+ */
+function PasteSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (text: string) => void }) {
+  const [text, setText] = useState('')
+  const [failed, setFailed] = useState(false)
+
+  const pasteFromClipboard = async () => {
+    try {
+      const clip = await navigator.clipboard.readText()
+      if (clip.trim()) return setText(clip)
+      setFailed(true)
+    } catch {
+      setFailed(true)
+    }
+  }
+
+  return (
+    <Sheet title="Importar pegando el JSON" onClose={onClose}>
+      <button type="button" className="btn btn--block" onClick={() => void pasteFromClipboard()}>
+        Pegar del portapapeles
+      </button>
+      {failed && (
+        <div className="subtitle" style={{ marginTop: 8 }}>
+          No se pudo leer el portapapeles. Pegá el texto a mano en el recuadro.
+        </div>
+      )}
+
+      <textarea
+        className="textarea"
+        style={{ marginTop: 12, minHeight: 160, fontFamily: 'monospace', fontSize: 12 }}
+        value={text}
+        placeholder='{ "schemaVersion": 2, "coffees": [ … ] }'
+        aria-label="JSON del backup"
+        onChange={(e) => setText(e.target.value)}
+      />
+
+      <div className="row" style={{ marginTop: 10 }}>
+        <button type="button" className="btn btn--ghost" onClick={onClose}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className="btn btn--primary"
+          disabled={!text.trim()}
+          onClick={() => onSubmit(text)}
+        >
+          Continuar
+        </button>
+      </div>
+    </Sheet>
   )
 }
 

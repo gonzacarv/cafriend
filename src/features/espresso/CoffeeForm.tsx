@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Sheet } from '../../ui/Sheet'
-import { countryName, flagEmoji, searchCountries } from '../../lib/flags'
+import { alpha3, countryName, flagEmoji, searchCountries } from '../../lib/flags'
 import { todayIso } from '../../lib/format'
 import { GRIND_MAX, GRIND_MIN, type Coffee } from '../../store/schema'
 
@@ -71,7 +71,7 @@ export function CoffeeForm({
           País{' '}
           {countryCode && (
             <span style={{ fontSize: 18 }}>
-              {flagEmoji(countryCode)} {countryName(countryCode)}
+              {flagEmoji(countryCode)} {countryName(countryCode)} ({alpha3(countryCode)})
             </span>
           )}
         </span>
@@ -96,7 +96,7 @@ export function CoffeeForm({
               }
               onClick={() => setCountryCode(countryCode === c.code ? '' : c.code)}
             >
-              {flagEmoji(c.code)} {c.name}
+              {flagEmoji(c.code)} {c.name} <span className="muted-code">{alpha3(c.code)}</span>
             </button>
           ))}
           {results.length === 0 && <span className="subtitle">Sin resultados.</span>}

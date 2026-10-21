@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../../store/useStore'
-import { flagEmoji } from '../../lib/flags'
+import { alpha3, flagEmoji } from '../../lib/flags'
 import { relativeTime, restLabel, restStage } from '../../lib/format'
 import { vibrate } from '../../lib/haptics'
 import { CoffeeForm, type CoffeeDraft } from './CoffeeForm'
@@ -179,7 +179,12 @@ function CoffeeCard({
   return (
     <div className="coffee">
       <button type="button" className="coffee__main" onClick={onOpen}>
-        <span className="coffee__flag">{flagEmoji(coffee.countryCode)}</span>
+        <span className="coffee__flag">
+          <span className="coffee__flag-emoji">{flagEmoji(coffee.countryCode)}</span>
+          {alpha3(coffee.countryCode) && (
+            <span className="coffee__flag-code">{alpha3(coffee.countryCode)}</span>
+          )}
+        </span>
         <span className="coffee__info">
           <span className="coffee__name">
             {coffee.brand}

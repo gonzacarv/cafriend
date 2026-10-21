@@ -154,12 +154,15 @@ pulso aporta una señal complementaria.
 
 ## 💾 Gestión de datos
 
-Ajustes → **Descargar backup** genera un archivo `.json` con los cafés, su
-historial de molienda, las recetas y las preparaciones registradas. Sirve para
-migrar a otro dispositivo o restaurar después de una reinstalación.
+Ajustes → **Exportar backup** genera un archivo `.json` con los cafés, su
+historial de molienda, las recetas y las preparaciones registradas. En el APK
+se abre el diálogo del sistema para elegir dónde guardarlo o a quién enviarlo;
+en el navegador se descarga directamente.
 
-Al importar se puede **fusionar** —prevalece la versión más reciente de cada
-registro— o **reemplazar** el contenido actual.
+Se puede importar **desde un archivo** o **pegando el JSON**, que es la
+contraparte del botón de copiar al portapapeles. En ambos casos se elige entre
+**fusionar** —prevalece la versión más reciente de cada registro— o
+**reemplazar** el contenido actual.
 
 ---
 
