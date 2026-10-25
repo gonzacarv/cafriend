@@ -164,6 +164,35 @@ contraparte del botón de copiar al portapapeles. En ambos casos se elige entre
 **fusionar** —prevalece la versión más reciente de cada registro— o
 **reemplazar** el contenido actual.
 
+### Sincronización entre dispositivos
+
+Ajustes → **Sincronización** conecta la aplicación a un servidor propio que
+guarda un único JSON compartido. Con eso, el teléfono, la tablet y la PC ven
+los mismos cafés y las mismas preparaciones.
+
+El almacenamiento local sigue siendo la fuente de verdad: la aplicación
+funciona igual sin conexión y los cambios se suben solos cuando el servidor
+vuelve a estar al alcance. Si el servidor desaparece para siempre, cada
+dispositivo conserva todos sus datos y basta con desconectarlo desde Ajustes.
+
+Cómo decide qué gana, en [`src/lib/sync.ts`](src/lib/sync.ts):
+
+- Si el servidor está en la misma revisión que vio este dispositivo la última
+  vez, se sube el estado local tal cual. Eso es lo que hace que un **borrado se
+  propague**.
+- Si la revisión cambió, hubo cambios de otro dispositivo: se fusionan con el
+  mismo criterio que el import (gana el `updatedAt` más nuevo) y se sube el
+  resultado.
+- Un servidor vacío se repuebla desde el dispositivo; nunca al revés.
+
+El servidor es un contenedor mínimo sin dependencias que expone
+`GET`/`PUT /store` con un token, y además sirve la propia aplicación para la
+red local. Para publicar una versión nueva ahí:
+
+```bash
+npm run deploy:lan    # build con base '/' + copia al stack cafriend-sync
+```
+
 ---
 
 ## 📱 Instalación
@@ -186,12 +215,14 @@ Menú ⋮ → **Agregar a pantalla de inicio**.
 npm install
 npm run dev      # http://localhost:5173/cafriend/
 npm test         # lógica de recetas, interfaz y reglas de layout
-npm run build    # bundle de producción en dist/
+npm run build    # bundle de producción en dist/ (GitHub Pages, base '/cafriend/')
+npm run build:lan # bundle para servir desde la raíz de un dominio propio
 ```
 
 React + TypeScript + Vite, con `vite-plugin-pwa` para el service worker. Sin
-backend ni librerías de estado: los datos se guardan en `localStorage` y la
-lógica de recetas son funciones puras en
+librerías de estado: los datos se guardan en `localStorage` —con un sync
+opcional contra un servidor propio, ver más arriba— y la lógica de recetas son
+funciones puras en
 [`src/lib/scaling.ts`](src/lib/scaling.ts), cubiertas por tests.
 
 El despliegue a GitHub Pages se ejecuta en cada push a `main`

@@ -10,18 +10,23 @@ import { VitePWA } from 'vite-plugin-pwa'
  *   capacitor  Dentro del APK, servido desde la raíz del WebView → base '/'.
  *              Sin service worker: los archivos ya están en el dispositivo, y
  *              un SW cacheando un origen local solo agrega formas de romperse.
+ *   lan        Servido por cafriend-sync en el servidor de casa, desde la raíz
+ *              del subdominio → base '/'. Con service worker, y acá sí hace
+ *              falta: los archivos los sirve el servidor, así que sin SW la
+ *              app no abriría cuando el servidor está caído.
  */
 export default defineConfig(({ mode }) => {
   const forApk = mode === 'capacitor'
+  const forLan = mode === 'lan'
 
   // Sello de compilación visible en Ajustes: sin esto no hay forma de saber
   // desde el teléfono qué build está instalado.
   const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ')
 
   return {
-    base: forApk ? '/' : '/cafriend/',
+    base: forApk || forLan ? '/' : '/cafriend/',
     define: {
-      __BUILD__: JSON.stringify(`${stamp}${forApk ? ' · apk' : ' · web'}`),
+      __BUILD__: JSON.stringify(`${stamp} · ${forApk ? 'apk' : forLan ? 'lan' : 'web'}`),
     },
     plugins: [
       react(),

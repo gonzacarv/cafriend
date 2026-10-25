@@ -4,8 +4,17 @@ import { exportBackup, mergeStores, parseBackup, serialize, type ParsedBackup } 
 import { relativeTime } from '../../lib/format'
 import { Sheet } from '../../ui/Sheet'
 import { seedRecipes } from '../../store/seed'
+import {
+  SyncError,
+  cleanUrl,
+  defaultSyncUrl,
+  getSyncConfig,
+  ping,
+  setSyncConfig,
+} from '../../lib/sync'
+import type { SyncStatus } from '../../store/useSync'
 
-export function SettingsView() {
+export function SettingsView({ sync }: { sync: SyncStatus }) {
   const { store, actions } = useStore()
   const fileInput = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<ParsedBackup | null>(null)
@@ -69,15 +78,24 @@ export function SettingsView() {
       <div className="header">
         <div>
           <h1 className="header__title">Ajustes</h1>
-          <div className="subtitle">CaFriend · datos guardados en este teléfono</div>
+          <div className="subtitle">
+            CaFriend · {sync.state === 'off' ? 'datos guardados en este teléfono' : 'datos sincronizados'}
+          </div>
         </div>
       </div>
 
-      <div className="section-label" style={{ marginTop: 0 }}>
-        Respaldo
-      </div>
+      <SyncSection sync={sync} />
 
-      {daysSinceExport === null ? (
+      <div className="section-label">Respaldo</div>
+
+      {sync.state !== 'off' ? (
+        // Con sync andando el backup sigue valiendo (el servidor es una sola
+        // máquina), pero el aviso alarmista ya no corresponde.
+        <div className="notice" style={{ marginBottom: 12 }}>
+          Tus datos están en este dispositivo y en el servidor. Un export de vez en cuando igual conviene: el
+          servidor es una máquina sola.
+        </div>
+      ) : daysSinceExport === null ? (
         <div className="notice notice--warn" style={{ marginBottom: 12 }}>
           Nunca exportaste. Los datos viven solo en este teléfono: si borrás los datos del navegador o cambiás de
           equipo, se pierden.
@@ -231,6 +249,204 @@ export function SettingsView() {
         />
       )}
     </>
+  )
+}
+
+/** Qué mostrar para cada estado del sync. */
+const SYNC_LABEL: Record<SyncStatus['state'], string> = {
+  off: 'Sin configurar',
+  syncing: 'Sincronizando…',
+  idle: 'Al día',
+  pending: 'Cambios sin subir',
+  error: 'Sin conexión al servidor',
+}
+
+/**
+ * Sincronización con el servidor de casa.
+ *
+ * El token se guarda aparte del store (ver lib/sync.ts), así que no viaja en
+ * los backups ni se sube al propio servidor.
+ */
+function SyncSection({ sync }: { sync: SyncStatus }) {
+  const [editing, setEditing] = useState(false)
+  const config = getSyncConfig()
+
+  return (
+    <>
+      <div className="section-label" style={{ marginTop: 0 }}>
+        Sincronización
+      </div>
+
+      <div className="card">
+        <div style={{ marginBottom: config ? 12 : 0 }}>
+          <strong>{SYNC_LABEL[sync.state]}</strong>
+          {sync.state === 'error' && sync.error && <div className="subtitle">{sync.error}</div>}
+          {sync.state !== 'off' && sync.lastSyncAt && (
+            <div className="subtitle">Última sincronización {relativeTime(sync.lastSyncAt)}</div>
+          )}
+          {sync.state === 'off' && (
+            <div className="subtitle">
+              Los datos viven solo en este dispositivo. Conectalo al servidor de casa para compartirlos con tus
+              otros equipos.
+            </div>
+          )}
+          {sync.state === 'error' && (
+            <div className="subtitle">
+              La app funciona igual: los cambios quedan guardados acá y se suben solos cuando el servidor vuelva.
+            </div>
+          )}
+        </div>
+
+        {config ? (
+          <>
+            <button
+              type="button"
+              className="btn btn--block"
+              disabled={sync.state === 'syncing'}
+              onClick={sync.syncNow}
+            >
+              ↻ Sincronizar ahora
+            </button>
+            <div className="subtitle" style={{ marginTop: 8, wordBreak: 'break-all' }}>{config.url}</div>
+            <button
+              type="button"
+              className="btn btn--ghost btn--block"
+              style={{ marginTop: 10 }}
+              onClick={() => setEditing(true)}
+            >
+              Cambiar servidor
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="btn btn--primary btn--block"
+            style={{ marginTop: 12 }}
+            onClick={() => setEditing(true)}
+          >
+            Conectar a un servidor
+          </button>
+        )}
+      </div>
+
+      {editing && (
+        <SyncSheet
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false)
+            sync.reload()
+            sync.syncNow()
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+function SyncSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const existing = getSyncConfig()
+  // Servida desde el propio servidor, la URL es su origen y no hay nada que
+  // escribir: solo el token.
+  const [url, setUrl] = useState(existing?.url ?? defaultSyncUrl())
+  const [token, setToken] = useState(existing?.token ?? '')
+  const [testing, setTesting] = useState(false)
+  const [result, setResult] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  const candidate = { url: cleanUrl(url), token: token.trim() }
+  const ready = !!candidate.url && !!candidate.token
+
+  const test = async () => {
+    setTesting(true)
+    setResult(null)
+    setFailed(false)
+    try {
+      await ping(candidate)
+      setResult('Conexión correcta.')
+    } catch (e) {
+      setFailed(true)
+      setResult(e instanceof SyncError ? e.message : 'No se pudo conectar.')
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  return (
+    <Sheet title="Servidor de sincronización" onClose={onClose}>
+      <label className="field">
+        <span className="field__label">Dirección</span>
+        <input
+          className="input"
+          type="url"
+          inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="https://cafriend.gonzacarv.duckdns.org"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+      </label>
+
+      <label className="field">
+        <span className="field__label">Token</span>
+        <input
+          className="input"
+          type="password"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="el CAFRIEND_TOKEN del servidor"
+          value={token}
+          onChange={(e) => setToken(e.target.value)}
+        />
+      </label>
+
+      <button type="button" className="btn btn--block" disabled={!ready || testing} onClick={() => void test()}>
+        {testing ? 'Probando…' : 'Probar conexión'}
+      </button>
+      {result && (
+        <div className={failed ? 'issues' : 'notice'} style={{ marginTop: 10 }}>
+          {result}
+        </div>
+      )}
+
+      <div className="row" style={{ marginTop: 14 }}>
+        <button type="button" className="btn btn--ghost" onClick={onClose}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className="btn btn--primary"
+          disabled={!ready}
+          onClick={() => {
+            setSyncConfig(candidate)
+            onSaved()
+          }}
+        >
+          Guardar
+        </button>
+      </div>
+
+      {existing && (
+        <button
+          type="button"
+          className="btn btn--block"
+          style={{ marginTop: 18 }}
+          onClick={() => {
+            setSyncConfig(null)
+            onSaved()
+          }}
+        >
+          Desconectar del servidor
+        </button>
+      )}
+      {existing && (
+        <div className="subtitle" style={{ marginTop: 8 }}>
+          Los datos de este dispositivo quedan intactos; deja de subirlos y bajarlos.
+        </div>
+      )}
+    </Sheet>
   )
 }
 

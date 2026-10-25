@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { EspressoView } from './features/espresso/EspressoView'
 import { V60View } from './features/v60/V60View'
 import { SettingsView } from './features/settings/SettingsView'
+import { useSync } from './store/useSync'
 
 type Tab = 'espresso' | 'v60' | 'settings'
 
@@ -13,13 +14,16 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('espresso')
+  // Vive acá y no dentro de Ajustes: el sync tiene que correr aunque el
+  // usuario nunca abra esa pestaña.
+  const sync = useSync()
 
   return (
     <div className="app">
       <main className="app__body">
         {tab === 'espresso' && <EspressoView />}
         {tab === 'v60' && <V60View />}
-        {tab === 'settings' && <SettingsView />}
+        {tab === 'settings' && <SettingsView sync={sync} />}
       </main>
 
       <nav className="nav">

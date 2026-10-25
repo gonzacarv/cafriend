@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build:apk": "tsc -b && vite build --mode capacitor && cap sync android && ./scripts/build-apk.sh"
+    "build:apk": "tsc -b && vite build --mode capacitor && cap sync android && ./scripts/build-apk.sh",
+    "build:lan": "tsc -b && vite build --mode lan",
+    "deploy:lan": "./scripts/deploy-lan.sh"
   },
   "dependencies": {
     "@capacitor/core": "^8.5.0",
