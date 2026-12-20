@@ -68,7 +68,7 @@ export default defineConfig(({ mode }) => {
       // Los tests de lógica pura corren en node; los de UI declaran jsdom
       // con un comentario `@vitest-environment jsdom` en su cabecera.
       environment: 'node',
-      include: ['src/**/*.test.{ts,tsx}'],
+      include: ['src/**/*.test.{ts,tsx}', 'server/**/*.test.ts'],
       globals: true,
     },
   }

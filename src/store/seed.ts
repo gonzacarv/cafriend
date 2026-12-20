@@ -1,4 +1,4 @@
-import { DEFAULT_FLOW_RATE, DEFAULT_HINT, newId, type Recipe, type Step } from './schema'
+import { DEFAULT_FLOW_RATE, DEFAULT_HINT, type Recipe, type Step } from './schema'
 
 /**
  * Las 3 recetas que vienen cargadas.
@@ -21,15 +21,26 @@ import { DEFAULT_FLOW_RATE, DEFAULT_HINT, newId, type Recipe, type Step } from '
 // distribuirlo para que cada variante conserve sus campos propios.
 type StepInput = Step extends infer S ? (S extends Step ? Omit<S, 'id'> : never) : never
 
-const s = (step: StepInput): Step => ({ ...step, id: newId() }) as Step
+// El id del paso se pone al final, según su posición: ver seedRecipes().
+const s = (step: StepInput): Step => ({ ...step, id: '' }) as Step
 
-const now = () => new Date().toISOString()
+/**
+ * Ids y fecha fijos: las recetas de ejemplo son las mismas en todos los
+ * dispositivos. Antes tenían ids al azar, y cada teléfono que se sumaba a la
+ * sincronización agregaba su propio juego de tres. Con la fecha fija se sabe
+ * además si una sigue sin tocar (ver `isUntouchedSeed`).
+ */
+export const SEED_AT = '2026-01-01T00:00:00.000Z'
+
+export function isUntouchedSeed(recipe: Recipe): boolean {
+  return recipe.id.startsWith('seed-') && recipe.updatedAt === SEED_AT
+}
 
 export function seedRecipes(): Recipe[] {
-  const t = now()
-  return [
+  const t = SEED_AT
+  const recipes: Recipe[] = [
     {
-      id: newId(),
+      id: 'seed-hoffmann',
       name: 'Hoffmann',
       author: 'James Hoffmann',
       ratio: 15,
@@ -54,7 +65,7 @@ export function seedRecipes(): Recipe[] {
       updatedAt: t,
     },
     {
-      id: newId(),
+      id: 'seed-rao',
       name: 'Rao',
       author: 'Scott Rao',
       ratio: 15,
@@ -85,7 +96,7 @@ export function seedRecipes(): Recipe[] {
       // restante, la fuerza. La tabla de la que salió esta app tenía 4 pulsos
       // cada 15 s, que no le da tiempo a drenar a nada entre medio: eso es un
       // vertido continuo disfrazado de pulsos y pierde el sentido del método.
-      id: newId(),
+      id: 'seed-kasuya',
       name: 'Kasuya 4:6',
       author: 'Tetsu Kasuya',
       ratio: 15,
@@ -112,4 +123,5 @@ export function seedRecipes(): Recipe[] {
       updatedAt: t,
     },
   ]
+  return recipes.map((r) => ({ ...r, steps: r.steps.map((step, i) => ({ ...step, id: `${r.id}-${i + 1}` })) }))
 }

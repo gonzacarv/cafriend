@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { EspressoView } from './features/espresso/EspressoView'
 import { V60View } from './features/v60/V60View'
 import { SettingsView } from './features/settings/SettingsView'
+import { MachineView } from './features/machine/MachineView'
 import { useSync } from './store/useSync'
 
-type Tab = 'espresso' | 'v60' | 'settings'
+type Tab = 'espresso' | 'v60' | 'machine' | 'settings'
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'espresso', label: 'Espresso', icon: '☕' },
   { id: 'v60', label: 'V60', icon: '🌀' },
+  { id: 'machine', label: 'Cafetera', icon: '📈' },
   { id: 'settings', label: 'Ajustes', icon: '⚙️' },
 ]
 
@@ -25,12 +27,13 @@ export default function App() {
       <main className={`app__body${tab === 'settings' ? ' app__body--narrow' : ''}`}>
         {tab === 'espresso' && <EspressoView />}
         {tab === 'v60' && <V60View />}
+        {tab === 'machine' && <MachineView sync={sync} />}
         {tab === 'settings' && <SettingsView sync={sync} />}
       </main>
 
       <nav className="nav">
         {/* Solo en escritorio, donde la barra pasa a ser una columna lateral:
-            en el teléfono rompería la grilla de tres y no haría falta. */}
+            en el teléfono rompería la grilla de pestañas y no haría falta. */}
         <div className="nav__brand">
           <span className="nav__brand-icon">☕</span> CaFriend
         </div>

@@ -4,6 +4,7 @@ import { exportBackup, mergeStores, parseBackup, serialize, type ParsedBackup } 
 import { relativeTime } from '../../lib/format'
 import { Sheet } from '../../ui/Sheet'
 import { seedRecipes } from '../../store/seed'
+import { newId } from '../../store/schema'
 import {
   SyncError,
   cleanUrl,
@@ -217,7 +218,9 @@ export function SettingsView({ sync }: { sync: SyncStatus }) {
         onClick={() => {
           const existing = new Set(store.recipes.map((r) => r.name))
           const missing = seedRecipes().filter((r) => !existing.has(r.name))
-          missing.forEach(actions.saveRecipe)
+          // Id nuevo: la de ejemplo pudo quedar renombrada con su id fijo, y
+          // guardarla con el mismo id la pisaría.
+          missing.forEach((r) => actions.saveRecipe({ ...r, id: newId() }))
           setMessage(
             missing.length ? `Restauradas: ${missing.map((r) => r.name).join(', ')}.` : 'Ya tenés las tres.',
           )

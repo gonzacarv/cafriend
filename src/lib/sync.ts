@@ -1,6 +1,7 @@
 import { normalize } from '../store/persist'
 import type { Store } from '../store/schema'
 import { mergeStores } from './backup'
+import { isUntouchedSeed } from '../store/seed'
 
 /**
  * Sincronización contra un JSON en el servidor de casa (cafriend-sync).
@@ -93,13 +94,18 @@ function setLastRev(rev: number): void {
 
 export class SyncError extends Error {}
 
-async function request(cfg: SyncConfig, path: string, init?: RequestInit): Promise<Response> {
+export async function request(
+  cfg: SyncConfig,
+  path: string,
+  init?: RequestInit,
+  timeoutMs = TIMEOUT_MS,
+): Promise<Response> {
   let res: Response
   try {
     res = await fetch(`${cfg.url}${path}`, {
       ...init,
       headers: { ...init?.headers, Authorization: `Bearer ${cfg.token}` },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
       cache: 'no-store',
     })
   } catch {
@@ -165,13 +171,26 @@ export type SyncOutcome = {
  * local tal cual. Eso es lo que hace que un borrado se propague — `mergeStores`
  * nunca elimina, así que fusionar siempre resucitaría lo borrado.
  */
+/**
+ * Las recetas de ejemplo sin tocar que el servidor no tiene se descartan antes
+ * de fusionar. Un teléfono recién instalado adopta así las recetas de la cuenta
+ * en vez de sumarle las suyas, y borrar una de ejemplo en un dispositivo se
+ * propaga a los demás. Si se editó, ya no está "sin tocar" y viaja como
+ * cualquier otra.
+ */
+function withoutOrphanSeeds(local: Store, remote: Store): Store {
+  const known = new Set(remote.recipes.map((r) => r.id))
+  const recipes = local.recipes.filter((r) => !isUntouchedSeed(r) || known.has(r.id))
+  return recipes.length === local.recipes.length ? local : { ...local, recipes }
+}
+
 export async function syncNow(local: Store, cfg: SyncConfig, attempt = 0): Promise<SyncOutcome> {
   const remote = await fetchRemote(cfg)
 
   // Servidor vacío (nuevo o reinstalado): se repuebla con lo nuestro. Nunca al
   // revés: un servidor en blanco no tiene que borrar el teléfono.
   const mustMerge = remote.store !== null && remote.rev !== getLastRev()
-  const next = mustMerge ? mergeStores(local, remote.store as Store) : local
+  const next = mustMerge ? mergeStores(withoutOrphanSeeds(local, remote.store as Store), remote.store as Store) : local
 
   const rev = await pushRemote(cfg, next, remote.rev)
   if (rev === 'conflict') {

@@ -7,7 +7,9 @@ import {
   type Brew,
   type Coffee,
   type GrindEntry,
+  type MachineProfile,
   type Recipe,
+  type ShotNote,
   type Settings,
   type Store,
 } from './schema'
@@ -28,6 +30,12 @@ type Actions = {
   deleteBrew: (id: string) => void
   saveRecipe: (recipe: Recipe) => void
   deleteRecipe: (id: string) => void
+  /** Crea o reemplaza un perfil de la cafetera. */
+  saveProfile: (profile: MachineProfile) => void
+  archiveProfile: (id: string) => void
+  restoreProfile: (id: string) => void
+  /** Crea o actualiza la nota de un shot. */
+  saveShotNote: (note: Omit<ShotNote, 'updatedAt'>) => void
   updateSettings: (patch: Partial<Settings>) => void
   replaceStore: (next: Store) => void
 }
@@ -144,6 +152,50 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }),
 
       deleteRecipe: (id) => setStore((s) => ({ ...s, recipes: s.recipes.filter((r) => r.id !== id) })),
+      saveProfile: (profile) =>
+        setStore((s) => {
+          const next = { ...profile, updatedAt: stamp() }
+          const exists = s.profiles.some((p) => p.id === profile.id)
+          return {
+            ...s,
+            profiles: exists ? s.profiles.map((p) => (p.id === profile.id ? next : p)) : [...s.profiles, next],
+          }
+        }),
+
+      archiveProfile: (id) =>
+        setStore((s) => ({
+          ...s,
+          profiles: s.profiles.map((p) => (p.id === id ? { ...p, deletedAt: stamp(), updatedAt: stamp() } : p)),
+        })),
+
+      restoreProfile: (id) =>
+        setStore((s) => {
+          const target = s.profiles.find((p) => p.id === id)
+          // Si otro perfil activo ya está vinculado a ese id de máquina, este
+          // vuelve como perfil nuevo: dos vinculados al mismo se pisarían.
+          const taken =
+            !!target?.machineId &&
+            s.profiles.some((p) => p.id !== id && !p.deletedAt && p.machineId === target.machineId)
+          return {
+            ...s,
+            profiles: s.profiles.map((p) =>
+              p.id === id
+                ? { ...p, deletedAt: undefined, machineId: taken ? undefined : p.machineId, updatedAt: stamp() }
+                : p,
+            ),
+          }
+        }),
+
+      saveShotNote: (note) =>
+        setStore((s) => {
+          const next = { ...note, updatedAt: stamp() }
+          const exists = s.shotNotes.some((n) => n.id === note.id)
+          return {
+            ...s,
+            shotNotes: exists ? s.shotNotes.map((n) => (n.id === note.id ? next : n)) : [...s.shotNotes, next],
+          }
+        }),
+
       updateSettings: (patch) => setStore((s) => ({ ...s, settings: { ...s.settings, ...patch } })),
       replaceStore: (next) => setStore(next),
     }

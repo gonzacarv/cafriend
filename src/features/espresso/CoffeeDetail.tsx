@@ -3,6 +3,7 @@ import { Sheet } from '../../ui/Sheet'
 import { flagEmoji, countryName } from '../../lib/flags'
 import { formatDate, formatDateTime, grams, relativeTime, restLabel } from '../../lib/format'
 import { useStore } from '../../store/useStore'
+import { CoffeeShots } from '../machine/CoffeeShots'
 import {
   MAX_RATIO,
   MIN_RATIO,
@@ -86,6 +87,8 @@ export function CoffeeDetail({
         readOnly={readOnly}
         onAdjust={() => onAdjust(tab)}
       />
+
+      {tab === 'espresso' && <CoffeeShots coffee={coffee} />}
 
       {tab === 'v60' && <BrewHistory brews={brews} onDelete={actions.deleteBrew} />}
 

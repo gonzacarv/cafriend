@@ -192,3 +192,57 @@ describe('syncNow', () => {
     expect(getLastRev()).toBe(4)
   })
 })
+
+describe('syncNow: recetas de ejemplo', () => {
+  const names = (s: Store) => s.recipes.map((r) => r.name).sort()
+  const mine = (name: string) => ({ ...emptyStore().recipes[0], id: `r-${name}`, name, updatedAt: '2026-08-17T20:00:00.000Z' })
+
+  it('un teléfono nuevo adopta las recetas de la cuenta en vez de sumarle las suyas', async () => {
+    // El bug: cada dispositivo nuevo agregaba otro juego de tres.
+    const remote = { ...emptyStore(), recipes: [mine('Hoffmann'), mine('Rao'), mine('Mía')] }
+    const fetchMock = mockFetch({ body: { rev: 9, store: remote } }, { body: { rev: 10 } })
+    const out = await syncNow(emptyStore(), CFG)
+    expect(names(out.store)).toEqual(['Hoffmann', 'Mía', 'Rao'])
+    expect(names(bodyOf(fetchMock, 1))).toEqual(['Hoffmann', 'Mía', 'Rao'])
+  })
+
+  it('si el servidor ya tiene las de ejemplo, quedan una sola vez', async () => {
+    mockFetch({ body: { rev: 9, store: emptyStore() } }, { body: { rev: 10 } })
+    const out = await syncNow(emptyStore(), CFG)
+    expect(names(out.store)).toEqual(['Hoffmann', 'Kasuya 4:6', 'Rao'])
+  })
+
+  it('una de ejemplo editada viaja como cualquier otra', async () => {
+    const local = emptyStore()
+    local.recipes[0] = { ...local.recipes[0], ratio: 16, updatedAt: '2026-12-19T10:00:00.000Z' }
+    mockFetch({ body: { rev: 9, store: { ...emptyStore(), recipes: [mine('Mía')] } } }, { body: { rev: 10 } })
+    const out = await syncNow(local, CFG)
+    expect(out.store.recipes.map((r) => r.id).sort()).toEqual([local.recipes[0].id, 'r-Mía'].sort())
+  })
+
+  it('un servidor vacío recibe las de ejemplo', async () => {
+    const fetchMock = mockFetch({ body: { rev: 0, store: null } }, { body: { rev: 1 } })
+    await syncNow(emptyStore(), CFG)
+    expect(bodyOf(fetchMock, 1).recipes).toHaveLength(3)
+  })
+})
+
+describe('datos de una versión anterior de la app', () => {
+  it('al leerlos se olvida la revisión, y el próximo sync fusiona en vez de pisar', async () => {
+    // Lo que pasó el 2026-12-20: la versión vieja dejó el store sin perfiles y
+    // anotó la revisión del server; la nueva le creyó y subió eso tal cual.
+    const { load } = await import('../store/persist')
+    localStorage.setItem('cafriend.v2', JSON.stringify({ schemaVersion: 2, coffees: [], recipes: [], brews: [] }))
+    localStorage.setItem('cafriend.sync.rev', '130')
+    load()
+    expect(getLastRev()).toBe(-1)
+  })
+
+  it('los datos de la versión actual conservan la revisión', async () => {
+    const { load, save, emptyStore: empty } = await import('../store/persist')
+    save(empty())
+    localStorage.setItem('cafriend.sync.rev', '130')
+    load()
+    expect(getLastRev()).toBe(130)
+  })
+})

@@ -34,4 +34,25 @@ else
 fi
 
 echo "Deployado en $DEST"
+
+# El server (server/*.mjs) va a ./app del stack, que el contenedor monta de
+# solo lectura. A diferencia de la web, el código nuevo solo corre después de
+# reiniciar el contenedor: se reinicia únicamente si algún archivo cambió.
+APP="${CAFRIEND_APP_DIR:-$(dirname "$DEST")/app}"
+if [ -d "$APP" ]; then
+  changed=0
+  for f in server/*.mjs; do
+    name=$(basename "$f")
+    if ! cmp -s "$f" "$APP/$name"; then
+      cp "$f" "$APP/$name"
+      changed=1
+      echo "server: $name"
+    fi
+  done
+  if [ "$changed" = 1 ]; then
+    docker restart cafriend-sync >/dev/null && echo "cafriend-sync reiniciado"
+  else
+    echo "server sin cambios"
+  fi
+fi
 echo "Abrí https://cafriend.gonzacarv.duckdns.org (o http://10.11.12.50:8095)"

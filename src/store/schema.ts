@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 
 export type BrewMethod = 'espresso' | 'v60'
 
@@ -106,6 +106,8 @@ export type Settings = {
   absorptionMlPerG: number
   /** ISO datetime del último export, para el aviso de respaldo. */
   lastExportAt?: string
+  /** Gramos de café por shot. La máquina pesa la taza, no la canasta. */
+  espressoDose: number
 }
 
 /**
@@ -135,11 +137,91 @@ export type Brew = {
 export const MIN_RATIO = 10
 export const MAX_RATIO = 20
 
+// ── GaggiMate ────────────────────────────────────────────────────────────────
+//
+// Los perfiles se guardan con la forma JSON del firmware (ver docs/gaggimate.md):
+// es lo que se sube tal cual y lo que se compara contra la máquina.
+
+export type GmTransitionType = 'instant' | 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out'
+export type GmTargetType = 'volumetric' | 'pressure' | 'flow' | 'pumped' | 'ratio'
+
+/**
+ * Entero 0–100 (0 = Off, >0 = Power %) u objeto. En el objeto solo `pressure`
+ * es control por presión; cualquier otro es por flujo. El campo que no es el
+ * objetivo es el límite (0 = sin límite), y -1 mantiene el valor anterior.
+ */
+export type GmPump = number | { target: 'pressure' | 'flow'; pressure: number; flow: number }
+
+export type GmTarget = { type: GmTargetType; operator: 'gte' | 'lte'; value: number }
+
+export type GmPhase = {
+  name: string
+  phase: 'preinfusion' | 'brew'
+  valve: 0 | 1
+  /** Segundos. Si la fase tiene `targets`, es el tope. */
+  duration: number
+  /** 0 = la del perfil. */
+  temperature: number
+  transition: { type: GmTransitionType; duration: number; adaptive: boolean; target?: 'volumetric' | 'pumped' }
+  pump: GmPump
+  targets?: GmTarget[]
+}
+
+export type GmProfile = {
+  label: string
+  type: 'pro' | 'standard'
+  description: string
+  temperature: number
+  utility: boolean
+  dose?: number
+  phases: GmPhase[]
+}
+
+/**
+ * Un perfil de la cafetera. Se edita acá con la máquina apagada y el server lo
+ * sincroniza con ella (server/profiles.mjs). Archivar no borra: deja
+ * `deletedAt`, que además es lo que hace que el borrado se propague entre
+ * dispositivos sin que una fusión lo resucite.
+ */
+export type MachineProfile = {
+  id: string
+  /** Id que le dio la máquina. Sin él, todavía no se subió nunca. */
+  machineId?: string
+  profile: GmProfile
+  createdAt: string
+  updatedAt: string
+  deletedAt?: string
+}
+
+export type Taste = 'sour' | 'balanced' | 'bitter'
+
+/**
+ * Lo que la máquina no sabe de un shot: qué café era y cómo salió. El shot en
+ * sí vive en el server (/shots); esto se guarda en el store para poder
+ * cargarlo sin conexión.
+ */
+export type ShotNote = {
+  /** El `uid` del shot en el server. */
+  id: string
+  coffeeId?: string
+  /** Molienda de espresso usada. */
+  grind?: number
+  /** Gramos, si no fue la dosis de siempre. */
+  dose?: number
+  taste?: Taste
+  /** 1 a 5. */
+  score?: number
+  note?: string
+  updatedAt: string
+}
+
 export type Store = {
   schemaVersion: number
   coffees: Coffee[]
   recipes: Recipe[]
   brews: Brew[]
+  profiles: MachineProfile[]
+  shotNotes: ShotNote[]
   settings: Settings
 }
 
@@ -147,6 +229,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   haptics: true,
   absorptionMlPerG: 2,
+  espressoDose: 18,
 }
 
 export const GRIND_MIN = 0

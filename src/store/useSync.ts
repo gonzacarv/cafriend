@@ -16,8 +16,11 @@ export type SyncStatus = {
   state: SyncState
   lastSyncAt: string | null
   error: string | null
-  /** Fuerza un ciclo ahora (botón de Ajustes). */
-  syncNow: () => void
+  /**
+   * Fuerza un ciclo ahora. Resuelve `true` si quedó al día con el server:
+   * el sync con la máquina lo espera para que el server tenga lo último.
+   */
+  syncNow: () => Promise<boolean>
   /** Vuelve a leer la config de localStorage después de guardarla. */
   reload: () => void
 }
@@ -56,7 +59,7 @@ export function useSync(): SyncStatus {
     async (cfg: SyncConfig) => {
       // Dos ciclos a la vez se pisarían con 409 mutuos. El que llega segundo
       // no se pierde: el efecto de `store` lo vuelve a agendar.
-      if (running.current) return
+      if (running.current) return false
       running.current = true
       setState('syncing')
       setError(null)
@@ -68,9 +71,11 @@ export function useSync(): SyncStatus {
         localStorage.setItem(LAST_SYNC_KEY, at)
         setLastSyncAt(at)
         setState('idle')
+        return true
       } catch (e) {
         setError(e instanceof SyncError ? e.message : 'Error inesperado al sincronizar.')
         setState('error')
+        return false
       } finally {
         running.current = false
       }
@@ -78,14 +83,17 @@ export function useSync(): SyncStatus {
     [actions],
   )
 
-  const trigger = useCallback(() => {
+  const trigger = useCallback(async () => {
     const cfg = getSyncConfig()
     setConfig(cfg)
     if (!cfg) {
       setState('off')
-      return
+      return false
     }
-    void run(cfg)
+    // Si ya hay un ciclo en curso, se espera a que termine y se corre otro:
+    // quien llama quiere que el server tenga lo que hay ahora.
+    for (let i = 0; i < 20 && running.current; i++) await new Promise((r) => setTimeout(r, 150))
+    return run(cfg)
   }, [run])
 
   const reload = useCallback(() => {

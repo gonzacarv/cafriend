@@ -17,6 +17,8 @@ export function emptyStore(): Store {
     coffees: [],
     recipes: seedRecipes(),
     brews: [],
+    profiles: [],
+    shotNotes: [],
     settings: { ...DEFAULT_SETTINGS },
   }
 }
@@ -42,6 +44,9 @@ export function normalize(raw: unknown): Store {
     // Los registros de preparación se agregaron después: un store viejo no
     // los trae y arranca con la lista vacía, sin perder nada de lo demás.
     brews: Array.isArray(input.brews) ? input.brews.filter(hasId) : [],
+    // Perfiles y notas de shot llegaron con la integración de la GaggiMate.
+    profiles: Array.isArray(input.profiles) ? input.profiles.filter(isProfileish) : [],
+    shotNotes: Array.isArray(input.shotNotes) ? input.shotNotes.filter(hasId) : [],
     settings: { ...DEFAULT_SETTINGS, ...(input.settings ?? {}) },
   }
 }
@@ -51,6 +56,12 @@ function hasId(x: unknown): boolean {
 }
 
 const isCoffeeish = hasId
+
+function isProfileish(p: unknown): boolean {
+  if (!hasId(p)) return false
+  const profile = (p as { profile?: unknown }).profile
+  return !!profile && typeof profile === 'object' && Array.isArray((profile as { phases?: unknown }).phases)
+}
 
 function isRecipeish(r: unknown): boolean {
   return (
@@ -94,7 +105,13 @@ export function load(): Store {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return emptyStore()
-    return normalize(JSON.parse(raw))
+    const parsed = JSON.parse(raw)
+    // Lo escribió una versión anterior de la app, que descarta los campos que
+    // no conoce. La revisión que anotó dice "estoy al día" pero sus datos están
+    // incompletos: si se le cree, el próximo sync sube eso tal cual y le borra
+    // al server lo que falta. Sin revisión, el sync fusiona. (sync.ts, REV_KEY)
+    if (Number(parsed?.schemaVersion ?? 0) < SCHEMA_VERSION) localStorage.removeItem('cafriend.sync.rev')
+    return normalize(parsed)
   } catch {
     // Antes que arrancar en blanco y que el usuario crea que perdió todo,
     // preferimos un store vacío pero dejando el original intacto en la key.

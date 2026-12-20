@@ -1,7 +1,8 @@
 # ☕ CaFriend
 
-Aplicación web para seguimiento de molienda de espresso y preparación asistida
-de V60. Funciona sin conexión y guarda los datos en el propio dispositivo.
+Aplicación web para seguimiento de molienda de espresso, preparación asistida
+de V60 y los shots reales de una cafetera con GaggiMate. Funciona sin conexión y
+guarda los datos en el propio dispositivo.
 
 <p align="center">
   <img src="img/screenshot.png" alt="CaFriend en un teléfono Android" width="320">
@@ -11,18 +12,21 @@ de V60. Funciona sin conexión y guarda los datos en el propio dispositivo.
 
 ## Qué resuelve
 
-Dos tareas concretas del café de especialidad:
+Tres tareas concretas del café de especialidad:
 
 - 🎛️ **Espresso** — registro del punto de molienda de cada café en uso, con
   historial fechado de cada ajuste.
 - 🌀 **V60** — recetas que escalan a cualquier dosis, un asistente que guía
   tiempos y pesos durante la preparación, y registro de lo preparado.
+- 📈 **Cafetera** — los shots reales de una GaggiMate (presión, flujo, peso y
+  tiempo) con un diagnóstico de molienda, y un editor de sus perfiles.
 
 Cada café guarda sus parámetros de espresso y de filtrado por separado: son dos
 usos distintos del mismo grano y no comparten ni la molienda ni el ratio.
 
-No requiere cuenta ni servidor. Los datos quedan en el almacenamiento local del
-navegador o de la app.
+Espresso y V60 no requieren cuenta ni servidor: los datos quedan en el
+almacenamiento local del navegador o de la app. La pestaña Cafetera sí necesita
+el servidor de sincronización, en la misma red que la máquina.
 
 ---
 
@@ -152,6 +156,34 @@ pulso aporta una señal complementaria.
 
 ---
 
+## 📈 Cafetera — shots y perfiles de la GaggiMate
+
+Para una Gaggia Classic Pro con [GaggiMate](https://github.com/jniebuhr/gaggimate).
+El servidor de sincronización copia cada shot apenas la máquina está prendida, así
+que el historial queda guardado aunque la máquina lo pierda (una OTA sin tarjeta
+SD lo borra).
+
+**Shots.** Lista por día con perfil, tiempo desde la primera gota, peso y ratio, y
+un chip que dice si conviene moler más fino o más grueso. El detalle tiene el
+gráfico de presión, flujo de bomba y en taza, y peso, contra los objetivos del
+perfil. Ahí se anota el café, la molienda, el sabor, un puntaje y una nota; el
+café y la molienda vienen sugeridos por el último ajuste de molienda. Los shots
+anotados aparecen después en la ficha del café.
+
+El diagnóstico mira primero el sabor, después si la presión quedó pegada al tope
+en una fase por flujo, si el shot llegó al tope de tiempo sin llegar al peso, y
+por último el tiempo contra la ventana que dice la descripción del perfil
+(`15-20 s`).
+
+**Perfiles.** Se crean y editan en la app, con la máquina apagada, y se suben
+después con **Sincronizar con la cafetera**, que muestra qué cambió de cada lado
+y deja elegir qué hacer con cada perfil. Nada se borra: archivar se deshace.
+
+El formato de perfil, el protocolo de la máquina, el formato de los shots y las
+reglas del sync están en [`docs/gaggimate.md`](docs/gaggimate.md).
+
+---
+
 ## 💾 Gestión de datos
 
 Ajustes → **Exportar backup** genera un archivo `.json` con los cafés, su
@@ -184,14 +216,28 @@ Cómo decide qué gana, en [`src/lib/sync.ts`](src/lib/sync.ts):
   mismo criterio que el import (gana el `updatedAt` más nuevo) y se sube el
   resultado.
 - Un servidor vacío se repuebla desde el dispositivo; nunca al revés.
+- Si los datos locales los escribió una versión anterior de la app, no se le
+  cree a la revisión anotada y se fusiona: esa versión descarta los campos que
+  no conoce.
+- Los perfiles de la cafetera y las notas de shot no se borran (se archivan), y
+  el servidor nunca deja que una escritura los achique.
+- Las recetas de ejemplo tienen ids fijos, y un dispositivo nuevo descarta las
+  suyas sin tocar si el servidor no las tiene: adopta las de la cuenta en vez de
+  sumarle otro juego de tres.
 
-El servidor es un contenedor mínimo sin dependencias que expone
-`GET`/`PUT /store` con un token, y además sirve la propia aplicación para la
-red local. Para publicar una versión nueva ahí:
+El servidor es Node sin dependencias, en [`server/`](server/). Expone
+`GET`/`PUT /store` con un token, sirve la propia aplicación para la red local y
+habla con la GaggiMate. Para publicar una versión nueva:
 
 ```bash
-npm run deploy:lan    # build con base '/' + copia al stack cafriend-sync
+npm run deploy:lan    # build con base '/', copia web y server/ al stack cafriend-sync
 ```
+
+Si cambió algo de `server/`, el script además reinicia el contenedor.
+
+Las apps que ya estaban abiertas se recargan solas con la versión nueva: al volver
+a ellas, o a la hora si quedan a la vista ([`src/lib/pwa.ts`](src/lib/pwa.ts)).
+Durante un brew, o con una hoja abierta, esperan a que se cierre.
 
 ---
 
@@ -214,7 +260,7 @@ Menú ⋮ → **Agregar a pantalla de inicio**.
 ```bash
 npm install
 npm run dev      # http://localhost:5173/cafriend/
-npm test         # lógica de recetas, interfaz y reglas de layout
+npm test         # lógica de recetas, interfaz, layout, server y diagnóstico de shots
 npm run build    # bundle de producción en dist/ (GitHub Pages, base '/cafriend/')
 npm run build:lan # bundle para servir desde la raíz de un dominio propio
 ```

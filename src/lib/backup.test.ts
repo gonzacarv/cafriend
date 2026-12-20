@@ -93,3 +93,31 @@ describe('mergeStores', () => {
     expect(mergeStores(mine, theirs).brews.map((b) => b.id).sort()).toEqual(['a', 'b'])
   })
 })
+
+describe('mergeStores: perfiles de la cafetera y notas de shot', () => {
+  const profile = { label: 'Turbo', type: 'pro' as const, description: '', temperature: 94, utility: false, phases: [] }
+
+  it('un perfil archivado después gana sobre la copia vieja: no resucita', () => {
+    const live = { id: 'p', machineId: 'm1', profile, createdAt: '2026-12-01', updatedAt: '2026-12-01T10:00:00Z' }
+    const archived = { ...live, deletedAt: '2026-12-02T10:00:00Z', updatedAt: '2026-12-02T10:00:00Z' }
+    const merged = mergeStores({ ...emptyStore(), profiles: [live] }, { ...emptyStore(), profiles: [archived] })
+    expect(merged.profiles).toHaveLength(1)
+    expect(merged.profiles[0].deletedAt).toBe('2026-12-02T10:00:00Z')
+  })
+
+  it('las notas de shot se fusionan por updatedAt', () => {
+    const a = { id: 's1', taste: 'sour' as const, updatedAt: '2026-12-01T10:00:00Z' }
+    const b = { id: 's1', taste: 'balanced' as const, updatedAt: '2026-12-01T11:00:00Z' }
+    const c = { id: 's2', score: 4, updatedAt: '2026-12-01T09:00:00Z' }
+    const merged = mergeStores({ ...emptyStore(), shotNotes: [a, c] }, { ...emptyStore(), shotNotes: [b] })
+    expect(Object.fromEntries(merged.shotNotes.map((n) => [n.id, n.taste ?? n.score]))).toEqual({ s1: 'balanced', s2: 4 })
+  })
+
+  it('un backup viejo sin perfiles ni notas se lee con las listas vacías', () => {
+    const old = JSON.stringify({ coffees: [], recipes: [], brews: [] })
+    const { store } = parseBackup(old)
+    expect(store.profiles).toEqual([])
+    expect(store.shotNotes).toEqual([])
+    expect(store.settings.espressoDose).toBe(18)
+  })
+})
