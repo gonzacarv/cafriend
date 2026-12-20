@@ -1,3 +1,23 @@
+/* ── Banderas ───────────────────────────────────────────────────────────── */
+/*
+ * Android dibuja las banderas emoji de forma nativa, pero Windows no trae
+ * ninguna fuente que las tenga: los regional indicators salen como las dos
+ * letras sueltas ("CO" en vez de la bandera de Colombia), que es justo lo que
+ * se veía en la versión de escritorio.
+ *
+ * La fuente cubre solo el rango de los regional indicators, así que el
+ * `unicode-range` hace que el navegador la baje únicamente cuando hay una
+ * bandera en pantalla, y el resto del texto sigue usando la fuente del sistema.
+ *
+ * Twemoji (CC-BY 4.0), empaquetada por country-flag-emoji-polyfill.
+ */
+@font-face {
+  font-family: 'Twemoji Country Flags';
+  src: url('./assets/TwemojiCountryFlags.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+1F1E6-1F1FF;
+}
+
 /* ── Tokens ─────────────────────────────────────────────────────────────── */
 :root {
   --bg: #12100e;
@@ -41,7 +61,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Twemoji Country Flags', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 16px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
@@ -1173,4 +1193,156 @@ h3 {
   color: var(--muted);
   font-size: 11px;
   font-weight: 700;
+}
+
+/* ── Escritorio ─────────────────────────────────────────────────────────── */
+/*
+ * Por debajo de 900px manda el layout de teléfono: es el que usa el APK y el
+ * que se sirve a quien entra desde el celular. De ahí para arriba hay lugar
+ * para poner la navegación al costado y para ver varios cafés a la vez, así
+ * que la barra de abajo se convierte en una columna y las listas pasan a
+ * varias columnas.
+ *
+ * Es un solo breakpoint por ancho, no una detección de dispositivo: una
+ * ventana angosta en la PC también recibe el layout de teléfono, que es lo
+ * correcto.
+ */
+.nav__brand {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .app {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .nav {
+    /* El <nav> va después del <main> en el DOM para que el lector de pantalla
+       llegue primero al contenido; en escritorio se dibuja a la izquierda,
+       que es donde se espera una columna de navegación. */
+    order: -1;
+    position: sticky;
+    top: 0;
+    right: auto;
+    bottom: auto;
+    flex: 0 0 236px;
+    height: 100vh;
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 2px;
+    padding: 18px 12px;
+    border-top: 0;
+    border-right: 1px solid var(--line);
+    /* El blur existía para el contenido pasando por debajo de la barra; una
+       columna lateral no tiene nada detrás. */
+    backdrop-filter: none;
+    background: var(--surface);
+  }
+
+  .nav__brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 14px 18px;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .nav__brand-icon {
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .nav__item {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    height: 46px;
+    padding: 0 14px;
+    border-radius: var(--r-sm);
+    font-size: 15px;
+  }
+
+  .nav__item:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .nav__item[aria-current='page'] {
+    background: var(--accent-soft);
+  }
+
+  .nav__icon {
+    font-size: 19px;
+  }
+
+  .app__body {
+    max-width: 1180px;
+    /* Sin barra inferior que esquivar. */
+    padding: 30px 34px 44px;
+  }
+
+  .app__body--narrow {
+    max-width: 760px;
+    margin: 0;
+  }
+
+  /* auto-fill y no auto-fit: con un solo café la tarjeta queda de ancho
+     normal en vez de estirarse a toda la pantalla. */
+  .card-list {
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 14px;
+  }
+
+  /* Hay mouse: las tarjetas pueden responder al hover, que en el teléfono no
+     existe y por eso no estaba. */
+  .coffee:hover,
+  .card-list > .card:hover {
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  }
+
+  .btn:hover {
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  }
+
+  .btn--primary:hover {
+    filter: brightness(1.07);
+  }
+
+  .header {
+    margin-bottom: 22px;
+  }
+
+  .header__title {
+    font-size: 30px;
+  }
+
+  /* El sheet deja de ser una hoja que sube desde el borde y pasa a ser un
+     diálogo centrado, que es lo que se espera en una pantalla grande. */
+  .sheet-backdrop {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .sheet {
+    border-radius: var(--r-lg);
+    border: 1px solid var(--line);
+    max-height: 86vh;
+    animation: fade 0.15s ease-out;
+    padding-bottom: var(--pad);
+  }
+
+  .sheet__grip {
+    display: none;
+  }
+
+  /* El asistente y el plan son una sola cosa que se mira de cerca: estirados
+     a 1180px el cronómetro queda perdido en el medio de la pantalla. */
+  .brew,
+  .plan-wrap {
+    max-width: 620px;
+    margin-inline: auto;
+  }
 }

@@ -20,13 +20,20 @@ export default function App() {
 
   return (
     <div className="app">
-      <main className="app__body">
+      {/* Ajustes es una columna de formularios: estirada a todo el ancho de
+          una pantalla de PC se vuelve incómoda de leer. */}
+      <main className={`app__body${tab === 'settings' ? ' app__body--narrow' : ''}`}>
         {tab === 'espresso' && <EspressoView />}
         {tab === 'v60' && <V60View />}
         {tab === 'settings' && <SettingsView sync={sync} />}
       </main>
 
       <nav className="nav">
+        {/* Solo en escritorio, donde la barra pasa a ser una columna lateral:
+            en el teléfono rompería la grilla de tres y no haría falta. */}
+        <div className="nav__brand">
+          <span className="nav__brand-icon">☕</span> CaFriend
+        </div>
         {TABS.map((t) => (
           <button
             key={t.id}
